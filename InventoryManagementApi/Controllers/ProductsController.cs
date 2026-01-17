@@ -1,4 +1,5 @@
 ﻿using InventoryManagementApi.Data;
+using InventoryManagementApi.DTOs;
 using InventoryManagementApi.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -18,17 +19,35 @@ namespace InventoryManagementApi.Controllers
 
         // GET: api/products
         [HttpGet]
-        public async Task<ActionResult<IEnumerable<Product>>> GetAllProducts()
+        public async Task<ActionResult<IEnumerable<ProductResponseDto>>> GetAllProducts()
         {
-            var products = await _context.Products.ToListAsync();
+            var products = await _context.Products
+                .Select(p => new ProductResponseDto
+                {
+                    Id = p.Id,
+                    Name = p.Name,
+                    Quantity = p.Quantity,
+                    Price = p.Price
+                })
+                .ToListAsync();
+
             return Ok(products);
         }
 
         // GET: api/products/{id}
         [HttpGet("{id}")]
-        public async Task<ActionResult<Product>> GetProductById(int id)
+        public async Task<ActionResult<ProductResponseDto>> GetProductById(int id)
         {
-            var product = await _context.Products.FindAsync(id);
+            var product = await _context.Products
+                .Where(p => p.Id == id)
+                .Select(p => new ProductResponseDto
+                {
+                    Id = p.Id,
+                    Name = p.Name,
+                    Quantity = p.Quantity,
+                    Price = p.Price
+                })
+                .FirstOrDefaultAsync();
 
             if (product == null)
                 return NotFound();
@@ -38,27 +57,42 @@ namespace InventoryManagementApi.Controllers
 
         // POST: api/products
         [HttpPost]
-        public async Task<ActionResult<Product>> CreateProduct(Product product)
+        public async Task<ActionResult<ProductResponseDto>> CreateProduct(ProductCreateDto dto)
         {
+            var product = new Product
+            {
+                Name = dto.Name,
+                SKU = dto.SKU,
+                Quantity = dto.Quantity,
+                Price = dto.Price
+            };
+
             _context.Products.Add(product);
             await _context.SaveChangesAsync();
 
-            return CreatedAtAction(nameof(GetProductById), new { id = product.Id }, product);
+            var response = new ProductResponseDto
+            {
+                Id = product.Id,
+                Name = product.Name,
+                Quantity = product.Quantity,
+                Price = product.Price
+            };
+
+            return CreatedAtAction(nameof(GetProductById), new { id = product.Id }, response);
         }
 
         // PUT: api/products/{id}
         [HttpPut("{id}")]
-        public async Task<IActionResult> UpdateProduct(int id, Product product)
+        public async Task<IActionResult> UpdateProduct(int id, ProductUpdateDto dto)
         {
-            var existingProduct = await _context.Products.FindAsync(id);
+            var product = await _context.Products.FindAsync(id);
 
-            if (existingProduct == null)
+            if (product == null)
                 return NotFound();
 
-            existingProduct.Name = product.Name;
-            existingProduct.SKU = product.SKU;
-            existingProduct.Quantity = product.Quantity;
-            existingProduct.Price = product.Price;
+            product.Name = dto.Name;
+            product.Quantity = dto.Quantity;
+            product.Price = dto.Price;
 
             await _context.SaveChangesAsync();
 
@@ -79,7 +113,5 @@ namespace InventoryManagementApi.Controllers
 
             return NoContent();
         }
-
-
     }
 }
