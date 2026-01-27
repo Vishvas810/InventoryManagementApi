@@ -1,5 +1,6 @@
 ﻿using InventoryManagementApi.Data;
 using InventoryManagementApi.DTOs;
+using InventoryManagementApi.DTOs.Common;
 using InventoryManagementApi.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -17,11 +18,23 @@ namespace InventoryManagementApi.Controllers
             _context = context;
         }
 
-        // GET: api/products
+        // GET: api/products?page=1&pageSize=10
         [HttpGet]
-        public async Task<ActionResult<IEnumerable<ProductResponseDto>>> GetAllProducts()
+        public async Task<ActionResult<PagedResult<ProductResponseDto>>> GetAllProducts(
+            [FromQuery] int page = 1,
+            [FromQuery] int pageSize = 10)
         {
-            var products = await _context.Products
+            if (page <= 0 || pageSize <= 0)
+                return BadRequest("Page and pageSize must be greater than zero.");
+
+            var query = _context.Products.AsQueryable();
+
+            var totalCount = await query.CountAsync();
+
+            var products = await query
+                .OrderBy(p => p.Id)
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize)
                 .Select(p => new ProductResponseDto
                 {
                     Id = p.Id,
@@ -31,7 +44,15 @@ namespace InventoryManagementApi.Controllers
                 })
                 .ToListAsync();
 
-            return Ok(products);
+            var result = new PagedResult<ProductResponseDto>
+            {
+                Items = products,
+                TotalCount = totalCount,
+                Page = page,
+                PageSize = pageSize
+            };
+
+            return Ok(result);
         }
 
         // GET: api/products/{id}
